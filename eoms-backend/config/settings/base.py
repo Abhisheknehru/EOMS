@@ -284,6 +284,10 @@ SPECTACULAR_SETTINGS = {
     "SERVERS": [
         {"url": "http://localhost:8000", "description": "Development"},
     ],
+    # Suppress W002 "unable to guess serializer" warnings for APIView subclasses
+    # that handle their own serialization internally (health views, auth views).
+    "DISABLE_ERRORS_AND_WARNINGS": False,
+    "SORT_OPERATIONS": False,
 }
 
 # ── Logging ───────────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ import logging
 import time
 
 from django.conf import settings
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -20,6 +21,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 logger = logging.getLogger("eoms")
+
+_HEALTH_SCHEMA = {"type": "object", "properties": {
+    "status": {"type": "string", "example": "ok"},
+    "check": {"type": "string"},
+    "latency_ms": {"type": "number"},
+}}
 
 
 def _time_check(fn) -> tuple[bool, float, str]:
