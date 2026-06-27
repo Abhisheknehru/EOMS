@@ -1,0 +1,76 @@
+# =============================================================================
+# EOMS — Docker Compose Production Overrides
+# =============================================================================
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+
+name: eoms
+
+services:
+  backend:
+    build:
+      target: production
+    restart: always
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+    volumes:
+      - backend_static:/app/staticfiles
+      - backend_media:/app/media
+    command: >
+      sh -c "
+        python manage.py migrate --noinput &&
+        python manage.py collectstatic --noinput &&
+        gunicorn config.wsgi:application
+          --bind 0.0.0.0:8000
+          --workers 4
+          --worker-class gthread
+          --threads 4
+          --timeout 120
+          --keep-alive 5
+          --max-requests 1000
+          --max-requests-jitter 100
+          --log-level info
+          --access-logfile -
+          --error-logfile -
+      "
+
+  celery_worker:
+    build:
+      target: production
+    restart: always
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+    command: >
+      celery -A config.celery worker
+        --loglevel=info
+        --concurrency=4
+        --queues=default,high_priority,low_priority
+        --max-tasks-per-child=1000
+
+  celery_beat:
+    build:
+      target: production
+    restart: always
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+    command: >
+      celery -A config.celery beat
+        --loglevel=info
+        --scheduler django_celery_beat.schedulers:DatabaseScheduler
+
+  frontend:
+    build:
+      target: production
+    restart: always
+    environment:
+      NODE_ENV: production
+    command: node server.js
+
+  nginx:
+    restart: always
+
+  db:
+    restart: always
+
+  redis:
+    restart: always
