@@ -1,0 +1,74 @@
+name: EOMS Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - production
+          - staging
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+            echo "🚀 Starting EOMS deployment..."
+
+            cd ${{ secrets.APP_PATH || '/opt/eoms' }}
+
+            echo "📦 Pulling latest changes..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "🔑 Copying production env..."
+            # .env is managed on server, not in git
+
+            echo "🐳 Building and starting containers..."
+            docker compose \
+              -f docker-compose.yml \
+              -f docker-compose.prod.yml \
+              up --build -d --remove-orphans
+
+            echo "🗃️ Running migrations..."
+            docker compose exec -T backend python manage.py migrate --noinput
+
+            echo "📁 Collecting static files..."
+            docker compose exec -T backend python manage.py collectstatic --noinput
+
+            echo "🧹 Pruning old images..."
+            docker image prune -f
+
+            echo "✅ Deployment complete!"
+
+      - name: Notify on success
+        if: success()
+        run: echo "✅ Deployment to ${{ github.event.inputs.environment || 'production' }} succeeded"
+
+      - name: Notify on failure
+        if: failure()
+        run: echo "❌ Deployment failed — check logs above"
