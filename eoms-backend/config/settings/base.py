@@ -9,6 +9,10 @@ from pathlib import Path
 # ── Path Configuration ────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+# Load environment variables from the repo root .env file
+from dotenv import load_dotenv
+load_dotenv(BASE_DIR.parent / ".env")
+
 # ── Security ──────────────────────────────────────────────────────────────────
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "INSECURE-CHANGE-ME-IMMEDIATELY")
 DEBUG = False

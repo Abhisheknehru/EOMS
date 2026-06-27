@@ -54,13 +54,7 @@ class AliveView(APIView):
     authentication_classes = []
 
     def get(self, request: Request) -> Response:
-        return Response(
-            {
-                "status": "ok",
-                "service": "eoms-backend",
-                "version": getattr(settings, "APP_VERSION", "unknown"),
-            }
-        )
+        return Response({"status": "healthy"})
 
 
 class DatabaseHealthView(APIView):

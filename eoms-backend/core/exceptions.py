@@ -62,11 +62,17 @@ def custom_exception_handler(exc, context):
     else:
         # Unhandled exception — return 500
         logger.exception("Unhandled exception", exc_info=exc)
+        
+        from django.conf import settings
+        error_msg = "An unexpected error occurred."
+        if settings.DEBUG:
+            error_msg = f"{exc.__class__.__name__}: {str(exc)}"
+            
         response = Response(
             {
                 "error": {
                     "code": "internal_server_error",
-                    "message": "An unexpected error occurred.",
+                    "message": error_msg,
                     "details": {},
                 },
                 "status": 500,
