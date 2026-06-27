@@ -112,12 +112,6 @@ CACHES = {
         "LOCATION": REDIS_URL,
         "KEY_PREFIX": "eoms",
         "TIMEOUT": 300,
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-            "SOCKET_CONNECT_TIMEOUT": 5,
-            "SOCKET_TIMEOUT": 5,
-            "CONNECTION_POOL_KWARGS": {"max_connections": 50},
-        },
     }
 }
 
