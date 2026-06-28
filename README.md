@@ -1,18 +1,23 @@
 # Engineering Operations Management System (EOMS)
 
-> Full-stack Engineering Operations Management System built with **Django REST Framework** + **Next.js 15**.
+> Full-stack Engineering Operations Management System built with **Django REST Framework** + **Next.js 15**.  
+> Backend: Django REST API. Frontend: Next.js 15 App Router with Tailwind CSS + shadcn/ui.
+
+---
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15, TypeScript, App Router, Tailwind CSS, shadcn/ui, Zustand, React Query |
+| Frontend | Next.js 15, TypeScript, App Router, Tailwind CSS, shadcn/ui, Zustand, TanStack React Query |
 | Backend | Django 5, Django REST Framework, SimpleJWT, Celery, drf-spectacular |
 | Database | PostgreSQL 16 |
 | Cache / Broker | Redis 7 |
 | Reverse Proxy | Nginx |
 | CI/CD | GitHub Actions |
 | Containers | Docker Compose |
+
+---
 
 ## Quick Start (Development)
 
@@ -23,41 +28,46 @@ cd Jasper-ecoms
 
 # 2. Set up environment
 cp .env.example .env
-# Edit .env with your values
+# Edit .env — set DJANGO_SECRET_KEY, DB credentials, CORS origins
 
-# 3. Start core services
+# 3. Start all services
 docker compose up -d
 
-# 4. Start optional dev tools (Flower, pgAdmin, MailHog)
-docker compose --profile tools up -d
+# 4. Run database migrations
+docker compose exec backend python manage.py migrate
 
 # 5. Create superuser
 make seed
+
+# 6. Optional dev tools (Flower, pgAdmin, MailHog)
+docker compose --profile tools up -d
 ```
 
-## Service URLs (Development)
+---
+
+## Service URLs
 
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:3000 |
 | Backend API | http://localhost:8000 |
-| Swagger Docs | http://localhost:8000/api/docs/ |
+| Swagger UI | http://localhost:8000/api/docs/ |
 | ReDoc | http://localhost:8000/api/redoc/ |
 | Django Admin | http://localhost:8000/admin/ |
 | Flower (Celery) | http://localhost:5555 |
 | pgAdmin | http://localhost:5050 |
 | MailHog | http://localhost:8025 |
 
-## Health Checks
+---
 
-```bash
-curl http://localhost:8000/api/health/         # alive
-curl http://localhost:8000/api/health/db/      # postgres
-curl http://localhost:8000/api/health/redis/   # redis
-curl http://localhost:8000/api/health/celery/  # celery workers
-curl http://localhost:8000/api/health/storage/ # storage backend
-curl http://localhost:8000/api/health/all/     # all checks combined
-```
+## Default Credentials
+
+| Account | Email | Password |
+|---|---|---|
+| Superuser | `admin@eoms.local` | Set via `DJANGO_SUPERUSER_PASSWORD` in `.env` |
+| New employees (auto-set) | their email | `EOMSUser@1234!` — must be reset via Django admin |
+
+---
 
 ## Development Commands
 
@@ -67,41 +77,170 @@ make down         # stop all services
 make migrate      # run DB migrations
 make seed         # create superuser
 make test         # run backend tests
-make lint         # lint backend
-make format       # format backend code
-make logs         # tail all logs
+make lint         # lint backend (flake8 + mypy)
+make format       # format backend (black + isort)
+make logs         # tail all container logs
 make shell        # open Django shell
 make shell-db     # open PostgreSQL shell
 ```
 
+---
+
 ## Project Structure
 
 ```
-eoms/
-├── eoms-backend/          # Django REST API
-│   ├── config/            # Settings (base/dev/prod), Celery, URLs
-│   ├── core/              # Shared base models, permissions, utilities
-│   ├── users/             # Custom User model + JWT auth
-│   ├── rbac/              # Role-Based Access Control
-│   ├── health/            # Health check endpoints
-│   └── api/v1/            # API v1 router
-├── eoms-frontend/         # Next.js 15 application
+Dashboard_2nd/
+├── eoms-backend/               # Django REST API
+│   ├── config/                 # Settings (base/dev/prod), Celery, root URLs
+│   ├── core/                   # Abstract base models, permissions, pagination, utils
+│   ├── users/                  # Custom User model (email-based) + JWT auth views
+│   ├── rbac/                   # Role-Based Access Control models + auth backend
+│   ├── health/                 # Liveness + dependency health check endpoints
+│   ├── masters/                # Departments, Sections, Drawing Categories, Roles CRUD
+│   ├── employees/              # Employee profile (extends User) CRUD
+│   └── api/v1/                 # API v1 URL router
+│
+├── eoms-frontend/              # Next.js 15 App Router application
 │   └── src/
-│       ├── app/           # App Router pages
-│       ├── components/    # UI components
-│       ├── lib/           # API client, auth context, query client
-│       ├── store/         # Zustand state stores
-│       └── types/         # TypeScript type definitions
-├── nginx/                 # Reverse proxy configuration
-└── .github/workflows/     # CI/CD pipelines
+│       ├── app/
+│       │   ├── (auth)/         # Login page
+│       │   └── (dashboard)/    # Protected pages: dashboard, masters, projects, etc.
+│       ├── components/layout/  # Header, Sidebar, Dialog
+│       ├── lib/
+│       │   ├── api/            # Axios client + per-module API functions
+│       │   └── auth/           # Auth context provider
+│       ├── store/              # Zustand auth store
+│       └── types/              # TypeScript interfaces for all entities
+│
+├── nginx/                      # Reverse proxy config
+└── .github/workflows/          # CI/CD pipelines
 ```
+
+---
+
+## API Reference
+
+### Authentication — `/api/v1/auth/`
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/api/v1/auth/login/` | Public | Email + password → JWT access + refresh tokens + user object |
+| POST | `/api/v1/auth/refresh/` | Public | Refresh token → new access token |
+| POST | `/api/v1/auth/logout/` | Required | Blacklist refresh token |
+| GET | `/api/v1/auth/me/` | Required | Get current user profile (with roles) |
+| PATCH | `/api/v1/auth/me/` | Required | Update first_name, last_name, phone_number, avatar |
+| POST | `/api/v1/auth/change-password/` | Required | Change password (blacklists existing tokens) |
+
+### Masters — `/api/v1/masters/`
+
+All endpoints require authentication. Codes are auto-uppercased. System roles cannot be deleted.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET / POST | `/api/v1/masters/departments/` | List all / create department |
+| GET / PATCH / DELETE | `/api/v1/masters/departments/{id}/` | Retrieve / update / delete |
+| GET / POST | `/api/v1/masters/sections/` | List all / create section |
+| GET / PATCH / DELETE | `/api/v1/masters/sections/{id}/` | Retrieve / update / delete |
+| GET / POST | `/api/v1/masters/drawing-categories/` | List all / create drawing category |
+| GET / PATCH / DELETE | `/api/v1/masters/drawing-categories/{id}/` | Retrieve / update / delete |
+| GET / POST | `/api/v1/masters/roles/` | List all / create role |
+| GET / PATCH / DELETE | `/api/v1/masters/roles/{id}/` | Retrieve / update / delete (system roles protected) |
+
+### Employees — `/api/v1/employees/`
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/employees/` | Paginated list. Query params: `search`, `department`, `role`, `is_active` |
+| POST | `/api/v1/employees/` | Create employee — creates User + Employee profile + assigns Role atomically |
+| GET | `/api/v1/employees/{user_id}/` | Get single employee (flat response: user fields + employee_code + dept + section + roles) |
+| PATCH | `/api/v1/employees/{user_id}/` | Update employee fields |
+| POST | `/api/v1/employees/{user_id}/toggle-status/` | Flip `is_active` on the user account |
+
+### Health — `/api/health/`
+
+| Endpoint | Description |
+|---|---|
+| `/api/health/` | Liveness probe (no DB call) |
+| `/api/health/db/` | PostgreSQL connectivity + latency |
+| `/api/health/redis/` | Redis ping + latency |
+| `/api/health/celery/` | Celery worker ping + latency |
+| `/api/health/storage/` | Storage backend write/delete test |
+| `/api/health/all/` | All checks combined |
+
+---
 
 ## Sprint Progress
 
-- [x] **Sprint 0** — Project Foundation (current)
-- [ ] **Sprint 1** — Employees & Departments module
-- [ ] **Sprint 2** — Projects module
-- [ ] **Sprint 3** — Attendance module
-- [ ] **Sprint 4** — Production Entries module
-- [ ] **Sprint 5** — Documents & Revisions module
-- [ ] **Sprint 6** — Reporting & Analytics
+### ✅ Sprint 0 — Project Foundation
+**Backend built:**
+- Custom `User` model using email as the primary identifier (no username field)
+- JWT authentication: login, token refresh, logout (with blacklist), `/me` profile endpoint, change-password
+- `RBACBackend` — custom Django auth backend integrating roles and permissions with `user.has_perm()`
+- RBAC models: `Permission`, `Role`, `RolePermission`, `UserRole` (time-bounded, audit-logged)
+- Health check endpoints for all infrastructure dependencies (DB, Redis, Celery, Storage)
+- Core shared utilities: `BaseModel` (UUID + timestamps + soft-delete), standard pagination envelope, consistent error response format, `IsAuthenticated` / `IsOwner` / `HasRBACPermission` permission classes
+- Rate limiting: 10/min on auth endpoints, 200/min for authenticated users
+- OpenAPI 3.0 schema via drf-spectacular (Swagger UI + ReDoc)
+
+**Frontend built:**
+- Login page wired to real backend — JWT stored in secure cookies, auto-refresh on 401
+- Full dashboard layout with sidebar navigation
+- All feature pages scaffolded (masters, projects, attendance, production, documents, reports, admin)
+- Everything beyond login used `mockService` (localStorage) pending backend sprints
+
+---
+
+### ✅ Sprint 1 — Masters & Employees
+**Backend built:**
+
+`masters` Django app:
+- `Department` model — UUID pk, `code` (unique, auto-uppercased), `name` (unique), timestamps
+- `Section` model — same structure as Department
+- `DrawingCategory` model — same structure, used to categorize production entries
+- Full CRUD REST endpoints for all three models (`ListCreate` + `RetrieveUpdateDestroy`)
+- `code` field added to existing RBAC `Role` model (nullable unique, migration `0003_role_code`)
+- Roles exposed via the same masters CRUD pattern; system roles (`is_system_role=True`) are protected from deletion
+
+`employees` Django app:
+- `Employee` profile model — UUID pk, `OneToOneField` → `User`, `employee_code` (unique), `department` FK → `masters.Department` (SET_NULL), `section` FK → `masters.Section` (SET_NULL)
+- `EmployeeSerializer` — flat read response combining User fields (id, email, first_name, last_name, full_name, phone_number, avatar, is_active, date_joined, last_login, roles) with Employee fields (employee_code, department name, section name)
+- `POST /api/v1/employees/` — atomic transaction: creates `User` + `Employee` profile + `UserRole` in one request; default password set to `EOMSUser@1234!`
+- `PATCH /api/v1/employees/{user_id}/` — updates User fields and Employee fields in one request; validates duplicate email/code
+- `POST /api/v1/employees/{user_id}/toggle-status/` — flips `User.is_active`
+- Server-side filtering: `?search=`, `?department=`, `?role=`, `?is_active=`
+
+**Frontend wired:**
+- `src/lib/api/masters.ts` — typed functions for all masters CRUD (departments, sections, drawing-categories, roles)
+- `src/lib/api/employees.ts` — typed functions for employee list, create, update, toggleStatus
+- `masters/departments/page.tsx` → real API (async, loading state, API error display)
+- `masters/sections/page.tsx` → real API
+- `masters/drawing-categories/page.tsx` → real API
+- `masters/roles/page.tsx` → real API
+- `masters/employees/page.tsx` → real API (loads departments, sections, roles as dropdowns from API; parallel fetch with `Promise.all`)
+- `dashboard/page.tsx` → employee count from real API; projects/attendance/production still use mockService until those sprints ship
+
+---
+
+### 🔲 Sprint 2 — Projects
+- `projects` Django app: `Project` model (code, name, client, start_date, end_date, status), `ProjectAssignment` (project ↔ employee)
+- CRUD endpoints + assignment endpoints
+- Frontend: projects page wired to real API
+
+### 🔲 Sprint 3 — Attendance & Leave
+- `attendance` Django app: `AttendanceRecord` (date, employee, status, remarks), `LeaveRequest` (type, dates, approval workflow)
+- Daily attendance bulk-save endpoint
+- Frontend: attendance page + leave management wired to real API
+
+### 🔲 Sprint 4 — Production Entries
+- `production` Django app: `ProductionEntry` (date, employee, project, drawing_category, quantity, tonnage, remarks, status workflow: Draft → Submitted → Approved/Rejected)
+- Approval endpoint with rejection reason
+- Frontend: entry, approval, and history pages wired to real API
+
+### 🔲 Sprint 5 — Documents & Revisions
+- `documents` Django app: `Document` (file upload, versioning, approval workflow), `VersionHistory`, `RevisionRecord`
+- Frontend: document upload, version history, revision tracking wired to real API
+
+### 🔲 Sprint 6 — Reporting & Analytics
+- Aggregate endpoints for dashboard KPIs, production tonnage trends, attendance rates
+- Export endpoints (CSV/PDF)
+- Frontend: reports page wired to real API; dashboard fully live

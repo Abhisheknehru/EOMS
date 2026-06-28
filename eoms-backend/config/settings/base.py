@@ -46,6 +46,8 @@ LOCAL_APPS: list[str] = [
     "users.apps.UsersConfig",
     "rbac.apps.RBACConfig",
     "health.apps.HealthConfig",
+    "masters.apps.MastersConfig",
+    "employees.apps.EmployeesConfig",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
