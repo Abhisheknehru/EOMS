@@ -58,6 +58,7 @@ class Role(TimeStampedModel):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=20, unique=True, null=True, blank=True, db_index=True)
     name = models.CharField(max_length=100, unique=True, db_index=True)
     description = models.TextField(blank=True, default="")
     is_system_role = models.BooleanField(
