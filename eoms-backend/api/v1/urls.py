@@ -14,10 +14,13 @@ urlpatterns = [
     path("masters/", include("masters.urls", namespace="masters")),
     path("employees/", include("employees.urls", namespace="employees")),
 
+    # ── Sprint 2: Projects, Attendance, Payroll ──────────────────────────
+    path("projects/", include("projects.urls", namespace="projects")),
+    path("attendance/", include("attendance.urls", namespace="attendance")),
+    path("payroll/", include("payroll.urls", namespace="payroll")),
+
     # ── Future modules (uncomment as each sprint is complete) ──────────────
-    # path("projects/", include("projects.urls", namespace="projects")),
-    # path("attendance/", include("attendance.urls", namespace="attendance")),
     # path("production/", include("production.urls", namespace="production")),
-    # path("documents/", include("documents.urls", namespace="documents")),
+    path("documents/", include("documents.urls", namespace="documents")),
     # path("rbac/", include("rbac.urls", namespace="rbac")),
 ]
