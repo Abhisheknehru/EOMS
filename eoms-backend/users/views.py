@@ -28,6 +28,7 @@ from users.serializers import (
     UserProfileSerializer,
     UserUpdateSerializer,
 )
+from audit.services import AuditService
 
 User = get_user_model()
 logger = logging.getLogger("users")
@@ -55,6 +56,7 @@ class LoginView(TokenObtainPairView):
                 user = User.objects.get(email=email)
                 user.last_login_ip = ip
                 user.save(update_fields=["last_login_ip"])
+                AuditService.log(action="Login", module="Auth", user=user, ip_address=ip)
             except User.DoesNotExist:
                 pass
         return response
@@ -87,6 +89,7 @@ class LogoutView(APIView):
             token = RefreshToken(refresh_token)
             token.blacklist()
             logger.info("User logout", extra={"user_id": str(request.user.id)})
+            AuditService.log(action="Logout", module="Auth", user=request.user)
             return Response(
                 {"message": "Successfully logged out."},
                 status=status.HTTP_200_OK,
@@ -140,6 +143,7 @@ class ChangePasswordView(APIView):
         logger.info(
             "User changed password", extra={"user_id": str(request.user.id)}
         )
+        AuditService.log(action="Password Change", module="Auth", user=request.user)
         return Response(
             {"message": "Password changed successfully. Please log in again."},
             status=status.HTTP_200_OK,

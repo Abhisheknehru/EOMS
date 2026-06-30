@@ -55,6 +55,7 @@ class DocumentSerializer(serializers.ModelSerializer):
             "title",
             "remarks",
             "document_type",
+            "file",
             "version",
             "file_name",
             "file_size",
@@ -111,6 +112,9 @@ class RevisionSerializer(serializers.ModelSerializer):
         model = Revision
         fields = [
             "id",
+            "document",
+            "document_version",
+            "revision_number",
             "project_id",
             "drawing_number",
             "revision_type",

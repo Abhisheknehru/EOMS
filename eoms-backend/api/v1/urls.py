@@ -19,8 +19,10 @@ urlpatterns = [
     path("attendance/", include("attendance.urls", namespace="attendance")),
     path("payroll/", include("payroll.urls", namespace="payroll")),
 
-    # ── Future modules (uncomment as each sprint is complete) ──────────────
-    # path("production/", include("production.urls", namespace="production")),
+    path("production/", include("production.urls", namespace="production")),
     path("documents/", include("documents.urls", namespace="documents")),
-    # path("rbac/", include("rbac.urls", namespace="rbac")),
+    path("settings/", include("settings.urls", namespace="settings")),
+    path("audit/", include("audit.urls", namespace="audit")),
+    path("dashboard/", include("dashboard.urls", namespace="dashboard")),
+    path("reports/", include("reports.urls", namespace="reports")),
 ]

@@ -52,6 +52,11 @@ LOCAL_APPS: list[str] = [
     "attendance.apps.AttendanceConfig",
     "payroll.apps.PayrollConfig",
     "documents.apps.DocumentsConfig",
+    "production.apps.ProductionConfig",
+    "audit.apps.AuditConfig",
+    "settings.apps.SettingsConfig",
+    "dashboard.apps.DashboardConfig",
+    "reports.apps.ReportsConfig",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -65,6 +70,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "audit.middleware.AuditMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
