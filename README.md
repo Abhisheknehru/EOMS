@@ -221,26 +221,20 @@ All endpoints require authentication. Codes are auto-uppercased. System roles ca
 
 ---
 
-### 🔲 Sprint 2 — Projects
-- `projects` Django app: `Project` model (code, name, client, start_date, end_date, status), `ProjectAssignment` (project ↔ employee)
-- CRUD endpoints + assignment endpoints
-- Frontend: projects page wired to real API
+### 🔲 Sprint 2 — Projects & Attendance
+- `projects` Django app: `Project`, `ProjectAssignment`
+- `attendance` Django app: `AttendanceRecord`, `LeaveRequest` (Payroll-ready structure)
+- Frontend: Projects and Attendance pages wired to real API
 
-### 🔲 Sprint 3 — Attendance & Leave
-- `attendance` Django app: `AttendanceRecord` (date, employee, status, remarks), `LeaveRequest` (type, dates, approval workflow)
-- Daily attendance bulk-save endpoint
-- Frontend: attendance page + leave management wired to real API
+### 🔲 Sprint 3 — Production Management
+- `production` Django app: Production Entry, Production Approval workflow, Production History, Productivity Tracking
+- Frontend: Production entry and approval pages wired to real API
 
-### 🔲 Sprint 4 — Production Entries
-- `production` Django app: `ProductionEntry` (date, employee, project, drawing_category, quantity, tonnage, remarks, status workflow: Draft → Submitted → Approved/Rejected)
-- Approval endpoint with rejection reason
-- Frontend: entry, approval, and history pages wired to real API
+### 🔲 Sprint 4 — Document Control & Revisions
+- `documents` Django app: Document Upload, Versioning, Approval, Revision Management, Revision Charges
+- Frontend: Documents page wired to real API
 
-### 🔲 Sprint 5 — Documents & Revisions
-- `documents` Django app: `Document` (file upload, versioning, approval workflow), `VersionHistory`, `RevisionRecord`
-- Frontend: document upload, version history, revision tracking wired to real API
-
-### 🔲 Sprint 6 — Reporting & Analytics
-- Aggregate endpoints for dashboard KPIs, production tonnage trends, attendance rates
-- Export endpoints (CSV/PDF)
-- Frontend: reports page wired to real API; dashboard fully live
+### 🔲 Sprint 5 — Reports & Administration
+- Aggregate endpoints for Dashboard, Reports & Exports
+- Audit Logs, System Settings
+- UAT and Production Deployment
