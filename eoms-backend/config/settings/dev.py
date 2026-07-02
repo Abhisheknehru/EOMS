@@ -14,7 +14,8 @@ INSTALLED_APPS += [  # noqa: F405
 ]
 
 # ── Database — show queries in dev ────────────────────────────────────────────
-DATABASES["default"]["OPTIONS"]["options"] = "-c search_path=public"  # noqa: F405
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"]["OPTIONS"]["options"] = "-c search_path=public"  # noqa: F405
 
 # ── Email — use console backend for quick debugging ───────────────────────────
 # EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
