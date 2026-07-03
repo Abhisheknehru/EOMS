@@ -6,13 +6,15 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from masters.models import Department, DrawingCategory, Section
+from masters.models import Department, DrawingCategory, Section, Team
 from masters.serializers import (
     DepartmentSerializer,
     DrawingCategorySerializer,
     RoleSerializer,
     SectionSerializer,
+    TeamSerializer,
 )
+
 from rbac.models import Role
 
 
@@ -46,6 +48,23 @@ class SectionListCreateView(generics.ListCreateAPIView):
 class SectionDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Section.objects.all()
     serializer_class = SectionSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "delete"]
+
+
+# ── Teams ─────────────────────────────────────────────────────────────────────
+
+class TeamListCreateView(generics.ListCreateAPIView):
+    queryset = Team.objects.all()
+    serializer_class = TeamSerializer
+    permission_classes = [IsAuthenticated]
+    search_fields = ["name", "section__name"]
+    ordering_fields = ["name", "created_at"]
+
+
+class TeamDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Team.objects.all()
+    serializer_class = TeamSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "patch", "delete"]
 

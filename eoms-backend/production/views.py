@@ -4,7 +4,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from production.models import ProductionEntry
 from production.serializers import ProductionEntrySerializer
+from django.db.models import Q
 from audit.services import AuditService
+from projects.models import Project
 
 class ProductionEntryViewSet(viewsets.ModelViewSet):
     queryset = ProductionEntry.objects.all()
@@ -12,7 +14,27 @@ class ProductionEntryViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        user = self.request.user
         queryset = super().get_queryset()
+        
+        # Role-based Data Isolation
+        global_roles = ["System Admin", "Managing Director", "Operations Manager"]
+        if not (user.is_superuser or any(user.has_role(r) for r in global_roles)):
+            if user.has_role("Section Manager"):
+                if hasattr(user, "employee_profile") and user.employee_profile.section:
+                    queryset = queryset.filter(employee__employee_profile__section=user.employee_profile.section)
+            elif user.has_role("Checker"):
+                if hasattr(user, "employee_profile") and user.employee_profile.team:
+                    queryset = queryset.filter(employee__employee_profile__team=user.employee_profile.team)
+            elif user.has_role("Project Manager"):
+                # Managers see production entries for their assigned projects
+                allowed_projects = Project.objects.filter(assignments__employee=user)
+                queryset = queryset.filter(project__in=allowed_projects)
+            else:
+                # Draftsmen (and anyone else) only see their own production entries
+                queryset = queryset.filter(employee=user)
+                
+        # Optional query param filters
         status_param = self.request.query_params.get("status")
         employee_param = self.request.query_params.get("employee")
         project_param = self.request.query_params.get("project")
@@ -24,7 +46,7 @@ class ProductionEntryViewSet(viewsets.ModelViewSet):
         if project_param:
             queryset = queryset.filter(project_id=project_param)
             
-        return queryset
+        return queryset.distinct()
 
     def perform_create(self, serializer):
         entry = serializer.save(employee=self.request.user)

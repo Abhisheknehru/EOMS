@@ -27,6 +27,14 @@ class ProductionEntryTests(APITestCase):
             last_name="R",
         )
 
+        # Seed roles for testing
+        from rbac.models import Role, UserRole
+        self.draftsman_role = Role.objects.create(name="Draftsman", code="DRAFTSMAN")
+        self.manager_role = Role.objects.create(name="Operations Manager", code="OPS_MGR")
+        
+        UserRole.objects.create(user=self.draftsman, role=self.draftsman_role, is_active=True)
+        UserRole.objects.create(user=self.manager, role=self.manager_role, is_active=True)
+
         # Create Master lookups
         self.project = Project.objects.create(
             code="PRJ-ORION-001",
@@ -44,6 +52,7 @@ class ProductionEntryTests(APITestCase):
         # Get JWT tokens
         self.draftsman_token = str(RefreshToken.for_user(self.draftsman).access_token)
         self.manager_token = str(RefreshToken.for_user(self.manager).access_token)
+
 
     def set_auth_header(self, token):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")

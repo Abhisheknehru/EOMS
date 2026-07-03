@@ -26,6 +26,13 @@ class DocumentAPITests(APITestCase):
             first_name="Manage",
             last_name="R",
         )
+
+        # Seed roles for testing
+        from rbac.models import Role, UserRole
+        self.manager_role = Role.objects.create(name="Operations Manager", code="OPS_MGR")
+        UserRole.objects.create(user=self.draftsman, role=self.manager_role, is_active=True)
+        UserRole.objects.create(user=self.manager, role=self.manager_role, is_active=True)
+
         self.project = Project.objects.create(
             code="PRJ-ORION-001",
             name="Orion Space Center",
@@ -37,6 +44,7 @@ class DocumentAPITests(APITestCase):
         self.token = str(RefreshToken.for_user(self.draftsman).access_token)
         self.manager_token = str(RefreshToken.for_user(self.manager).access_token)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token}")
+
 
     def test_document_lifecycle(self):
         """Verify uploading document, versions, and approving."""

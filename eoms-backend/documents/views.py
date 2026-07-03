@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.http import FileResponse
 from django.utils import timezone
 from django.db import transaction
+from projects.models import Project
 from documents.models import Document, DocumentVersion, DocumentApproval, Revision, RevisionCharge
 from documents.serializers import (
     DocumentSerializer,
@@ -19,6 +20,17 @@ class DocumentViewSet(viewsets.ModelViewSet):
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = Document.objects.all()
+        
+        global_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Document Controller"]
+        if user.is_superuser or any(user.has_role(role) for role in global_roles):
+            return qs
+            
+        allowed_projects = Project.objects.filter(assignments__employee=user)
+        return qs.filter(project__in=allowed_projects).distinct()
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -77,15 +89,74 @@ class DocumentViewSet(viewsets.ModelViewSet):
             return Response({"error": "File does not exist"}, status=status.HTTP_404_NOT_FOUND)
         return FileResponse(doc.file.open("rb"), as_attachment=True)
 
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def approve(self, request, pk=None):
+        doc = self.get_object()
+        doc.status = "Approved"
+        doc.save()
+        
+        # Optionally create a DocumentApproval record for audit trace
+        DocumentApproval.objects.create(
+            document=doc,
+            reviewer=request.user,
+            approval_status="Approved",
+            comments=request.data.get("comments", "Approved"),
+            reviewed_at=timezone.now()
+        )
+        
+        serializer = self.get_serializer(doc)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def reject(self, request, pk=None):
+        doc = self.get_object()
+        doc.status = "Rejected"
+        doc.save()
+        
+        DocumentApproval.objects.create(
+            document=doc,
+            reviewer=request.user,
+            approval_status="Rejected",
+            comments=request.data.get("comments", "Rejected"),
+            reviewed_at=timezone.now()
+        )
+        
+        serializer = self.get_serializer(doc)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
 class DocumentVersionViewSet(viewsets.ModelViewSet):
     queryset = DocumentVersion.objects.all()
     serializer_class = DocumentVersionSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_queryset(self):
+        user = self.request.user
+        qs = DocumentVersion.objects.all()
+        
+        global_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Document Controller"]
+        if user.is_superuser or any(user.has_role(role) for role in global_roles):
+            return qs
+            
+        allowed_projects = Project.objects.filter(assignments__employee=user)
+        return qs.filter(document__project__in=allowed_projects).distinct()
+
 class DocumentApprovalViewSet(viewsets.ModelViewSet):
     queryset = DocumentApproval.objects.all()
     serializer_class = DocumentApprovalSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = DocumentApproval.objects.all()
+        
+        global_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Document Controller"]
+        if user.is_superuser or any(user.has_role(role) for role in global_roles):
+            return qs
+            
+        allowed_projects = Project.objects.filter(assignments__employee=user)
+        return qs.filter(document__project__in=allowed_projects).distinct()
 
     @action(detail=True, methods=["post"])
     @transaction.atomic
@@ -128,6 +199,17 @@ class RevisionViewSet(viewsets.ModelViewSet):
     serializer_class = RevisionSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_queryset(self):
+        user = self.request.user
+        qs = Revision.objects.all()
+        
+        global_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Document Controller"]
+        if user.is_superuser or any(user.has_role(role) for role in global_roles):
+            return qs
+            
+        allowed_projects = Project.objects.filter(assignments__employee=user)
+        return qs.filter(document__project__in=allowed_projects).distinct()
+
     @transaction.atomic
     def perform_create(self, serializer):
         serializer.save(requested_by=self.request.user)
@@ -157,6 +239,17 @@ class RevisionChargeViewSet(viewsets.ModelViewSet):
     queryset = RevisionCharge.objects.all()
     serializer_class = RevisionChargeSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = RevisionCharge.objects.all()
+        
+        global_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Document Controller"]
+        if user.is_superuser or any(user.has_role(role) for role in global_roles):
+            return qs
+            
+        allowed_projects = Project.objects.filter(assignments__employee=user)
+        return qs.filter(revision__document__project__in=allowed_projects).distinct()
 
     @action(detail=True, methods=["post"])
     def pay(self, request, pk=None):

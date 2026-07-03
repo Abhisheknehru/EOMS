@@ -102,3 +102,25 @@ class AttendanceAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["status"], "Rejected")
         self.assertEqual(response.data["rejection_reason"], "Team is short-handed during these dates.")
+
+    def test_bulk_save_attendance(self):
+        """Verify bulk save attendance API endpoint."""
+        payload = {
+            "date": "2026-06-30",
+            "records": [
+                {
+                    "employee_id": str(self.draftsman.id),
+                    "status": "Half-Day",  # should map to "Half Day"
+                    "overtime_hours": 2.5,
+                    "remarks": "Worked half day on-site."
+                }
+            ]
+        }
+        response = self.client.post("/api/v1/attendance/records/bulk_save/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        
+        # Verify the record was created and mapped correctly
+        record = AttendanceRecord.objects.get(employee=self.draftsman, date="2026-06-30")
+        self.assertEqual(record.status, "Half Day")
+        self.assertEqual(record.overtime_hours, 2.5)
+        self.assertEqual(record.remarks, "Worked half day on-site.")

@@ -10,6 +10,57 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
     queryset = AttendanceRecord.objects.all()
     serializer_class = AttendanceRecordSerializer
     permission_classes = [IsAuthenticated]
+    filterset_fields = ["date", "employee"]
+
+    @action(detail=False, methods=["post"])
+    def bulk_save(self, request):
+        date_str = request.data.get("date")
+        records = request.data.get("records", [])
+        if not date_str:
+            return Response({"error": "Date is required"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        saved_records = []
+        for item in records:
+            employee_id = item.get("employee_id")
+            # Map status correctly (e.g. Half-Day -> Half Day, On Duty -> Present)
+            frontend_status = item.get("status", "Present")
+            if frontend_status == "Half-Day":
+                attendance_status = "Half Day"
+            elif frontend_status == "On Duty":
+                attendance_status = "Present"
+            else:
+                attendance_status = frontend_status
+            
+            overtime_hours = float(item.get("overtime_hours", 0.0) or 0.0)
+            remarks = item.get("remarks", "")
+            
+            # Retrieve or create record
+            record, created = AttendanceRecord.objects.update_or_create(
+                employee_id=employee_id,
+                date=date_str,
+                defaults={
+                    "status": attendance_status,
+                    "overtime_hours": overtime_hours,
+                    "remarks": remarks,
+                }
+            )
+            saved_records.append(record.id)
+            
+            # Log audit trail using AuditService
+            AuditService.log(
+                action="Update" if not created else "Create",
+                module="Attendance",
+                entity_id=record.id,
+                new_value={
+                    "employee_id": str(employee_id),
+                    "status": attendance_status,
+                    "overtime_hours": overtime_hours,
+                    "remarks": remarks,
+                },
+                user=request.user
+            )
+            
+        return Response({"message": f"Successfully processed {len(saved_records)} records."}, status=status.HTTP_200_OK)
 
 class LeaveRequestViewSet(viewsets.ModelViewSet):
     queryset = LeaveRequest.objects.all()

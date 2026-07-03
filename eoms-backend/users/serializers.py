@@ -32,10 +32,14 @@ class UserProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "email", "date_joined", "last_login", "is_active"]
 
     def get_roles(self, obj) -> list[dict]:
-        return [
+        roles = [
             {"id": str(ur.role.id), "name": ur.role.name}
             for ur in obj.get_roles()
         ]
+        # Superusers automatically get frontend System Admin access
+        if obj.is_superuser and not any(r["name"] == "System Admin" for r in roles):
+            roles.append({"id": "superuser-override", "name": "System Admin"})
+        return roles
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):

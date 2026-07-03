@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from employees.models import Employee
-from masters.models import Department, Section
+from masters.models import Department, Section, Team
 from rbac.models import Role
 
 User = get_user_model()
@@ -27,6 +27,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
     roles = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
     section = serializers.SerializerMethodField()
+    team = serializers.SerializerMethodField()
 
     class Meta:
         model = Employee
@@ -45,6 +46,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "employee_code",
             "department",
             "section",
+            "team",
         ]
 
     def get_roles(self, obj):
@@ -59,6 +61,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
     def get_section(self, obj):
         return obj.section.name if obj.section else None
 
+    def get_team(self, obj):
+        return obj.team.name if obj.team else None
+
 
 class EmployeeCreateSerializer(serializers.Serializer):
     """Input serializer for creating a new employee."""
@@ -70,6 +75,7 @@ class EmployeeCreateSerializer(serializers.Serializer):
     phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
     department = serializers.CharField(required=False, allow_blank=True)
     section = serializers.CharField(required=False, allow_blank=True)
+    team = serializers.CharField(required=False, allow_blank=True)
     role = serializers.CharField(required=False, allow_blank=True)
 
     def validate_email(self, value):
@@ -93,4 +99,5 @@ class EmployeeUpdateSerializer(serializers.Serializer):
     phone_number = serializers.CharField(max_length=20, required=False, allow_blank=True)
     department = serializers.CharField(required=False, allow_blank=True)
     section = serializers.CharField(required=False, allow_blank=True)
+    team = serializers.CharField(required=False, allow_blank=True)
     role = serializers.CharField(required=False, allow_blank=True)

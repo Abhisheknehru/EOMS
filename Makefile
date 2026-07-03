@@ -68,6 +68,13 @@ seed: ## Create superuser from env vars
 		--email $$DJANGO_SUPERUSER_EMAIL \
 		|| true
 
+seed-roles: ## Seed standard ALEF/Jasper roles
+	$(MANAGE) python seed_roles.py
+
+seed-demo: ## Seed standard demo database with managers, employees, and relationships
+	$(MANAGE) python seed_demo.py
+
+
 shell: ## Open Django shell
 	$(MANAGE) shell
 

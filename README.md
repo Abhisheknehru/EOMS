@@ -30,8 +30,10 @@ cd Jasper-ecoms
 cp .env.example .env
 # Edit .env — set DJANGO_SECRET_KEY, DB credentials, CORS origins
 
-# 3. Start all services
+# 3. Start all services (using for initial start up)
 docker compose up -d
+#just starting the docker compose 
+docker compose ps
 
 # 4. Run database migrations
 docker compose exec backend python manage.py migrate
@@ -60,12 +62,66 @@ docker compose --profile tools up -d
 
 ---
 
-## Default Credentials
+## Default Credentials & Demo Accounts
 
+### System Admin
 | Account | Email | Password |
 |---|---|---|
 | Superuser | `admin@eoms.local` | Set via `DJANGO_SUPERUSER_PASSWORD` in `.env` |
 | New employees (auto-set) | their email | `EOMSUser@1234!` — must be reset via Django admin |
+
+### Seeded Demo Accounts (for UAT & Security Testing)
+Use these accounts to test the **data isolation layer** across roles:
+| Role | Email | Password | Section / Team | Access Level |
+|---|---|---|---|---|
+| **Managing Director** | `md@jasper.com` | `EOMSUser@1234!` | Global Management | Global (View all projects/documents) |
+| **Section Manager** | `secmgr@jasper.com` | `EOMSUser@1234!` | Steel Detailing Section | Section-wide (View section projects/production) |
+| **Checker** | `checker.a@jasper.com` | `EOMSUser@1234!` | Alpha Team (Steel Detailing) | Team-wide (View team production/assigned projects) |
+| **Draftsman** | `draftsman@jasper.com` | `EOMSUser@1234!` | Alpha Team (Steel Detailing) | Personal (View only assigned projects) |
+
+---
+
+## Database Seeding
+
+We have introduced role seeding and demo dataset scripting to prepare the application for UAT or client demo.
+
+```bash
+# 1. Run migrations first
+make migrate
+
+# 2. Seed the 12 corporate roles (Managing Director, Checker, Draftsman, etc.)
+make seed-roles
+
+# 3. Seed demo accounts, department/section structures, and projects
+make seed-demo
+```
+
+---
+
+## Organizational Hierarchy & Data Isolation
+
+The system models the client's corporate hierarchy structure:
+`Department ➔ Section ➔ Team ➔ Employee`
+
+### The 12 Corporate Roles
+1. **System Admin** (Global)
+2. **Managing Director** (Global)
+3. **Operations Manager** (Global)
+4. **Technical Manager** (Global)
+5. **Project Manager** (Assigned Projects)
+6. **Section Manager** (Section Scope)
+7. **Assistant Section Manager** (Section Scope)
+8. **Checker** (Team Scope)
+9. **Draftsman** (Assigned Scope)
+10. **Data Entry Operator** (Assigned Scope)
+11. **Document Controller** (Configurable Scope)
+12. **HR** (Staff Management Scope)
+
+### Data Isolation Rules (Row-Level Security)
+*   **Global Viewers** (MD, Ops Mgr, Tech Mgr, Doc Controller) can view all projects and documents across all departments.
+*   **Section Managers** can only view projects/documents and employees belonging to their section/department.
+*   **Checkers** can only view/verify production entries submitted by draftsmen within their specific Team.
+*   **Draftsmen** can only view projects and documents to which they are explicitly assigned.
 
 ---
 
@@ -76,6 +132,8 @@ make dev          # start all services
 make down         # stop all services
 make migrate      # run DB migrations
 make seed         # create superuser
+make seed-roles   # seed standard ALEF/Jasper roles
+make seed-demo    # seed demo database (managers, employees, relationships)
 make test         # run backend tests
 make lint         # lint backend (flake8 + mypy)
 make format       # format backend (black + isort)

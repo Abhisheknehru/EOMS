@@ -19,7 +19,7 @@ from employees.serializers import (
     EmployeeSerializer,
     EmployeeUpdateSerializer,
 )
-from masters.models import Department, Section
+from masters.models import Department, Section, Team
 from rbac.models import Role, UserRole
 
 User = get_user_model()
@@ -36,10 +36,27 @@ class EmployeeListCreateView(APIView):
 
     def get(self, request: Request) -> Response:
         queryset = (
-            Employee.objects.select_related("user", "department", "section")
+            Employee.objects.select_related("user", "department", "section", "team")
             .prefetch_related("user__user_roles__role")
             .all()
         )
+
+        user = request.user
+        
+        admin_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "HR", "Admin"]
+        manager_roles = ["Project Manager", "Section Manager", "Assistant Section Manager", "Manager"]
+
+        if user.is_superuser or any(user.has_role(r) for r in admin_roles):
+            pass # Can see all employees
+        elif any(user.has_role(r) for r in manager_roles):
+            # Can only see employees in the same department
+            if hasattr(user, "employee_profile") and user.employee_profile.department:
+                queryset = queryset.filter(department=user.employee_profile.department)
+            else:
+                queryset = queryset.none()
+        else:
+            # Default (e.g. Draftsman): can only see themselves
+            queryset = queryset.filter(user=user)
 
         # Optional filters
         dept = request.query_params.get("department")
@@ -77,6 +94,7 @@ class EmployeeListCreateView(APIView):
 
         department = Department.objects.filter(name=data.get("department", "")).first()
         section = Section.objects.filter(name=data.get("section", "")).first()
+        team = Team.objects.filter(name=data.get("team", "")).first()
         role = Role.objects.filter(name=data.get("role", "")).first()
 
         user = User.objects.create_user(
@@ -92,6 +110,7 @@ class EmployeeListCreateView(APIView):
             employee_code=data["employee_code"],
             department=department,
             section=section,
+            team=team,
         )
 
         if role:
@@ -112,7 +131,7 @@ class EmployeeDetailView(APIView):
 
     def _get_employee(self, user_id):
         return get_object_or_404(
-            Employee.objects.select_related("user", "department", "section")
+            Employee.objects.select_related("user", "department", "section", "team")
             .prefetch_related("user__user_roles__role"),
             user_id=user_id,
         )
@@ -158,6 +177,8 @@ class EmployeeDetailView(APIView):
             employee.department = Department.objects.filter(name=data["department"]).first()
         if "section" in data:
             employee.section = Section.objects.filter(name=data["section"]).first()
+        if "team" in data:
+            employee.team = Team.objects.filter(name=data["team"]).first()
         employee.save()
 
         if "role" in data and data["role"]:
@@ -180,7 +201,7 @@ class EmployeeToggleStatusView(APIView):
 
     def post(self, request: Request, user_id) -> Response:
         employee = get_object_or_404(
-            Employee.objects.select_related("user", "department", "section")
+            Employee.objects.select_related("user", "department", "section", "team")
             .prefetch_related("user__user_roles__role"),
             user_id=user_id,
         )

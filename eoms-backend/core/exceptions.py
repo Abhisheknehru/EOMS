@@ -57,6 +57,7 @@ def custom_exception_handler(exc, context):
                 "method": context.get("request").method
                 if context.get("request")
                 else None,
+                "details": details,
             },
         )
     else:

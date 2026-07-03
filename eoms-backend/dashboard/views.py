@@ -20,7 +20,8 @@ class AdminDashboardView(APIView):
 
     def get(self, request):
         # RBAC Check
-        if not (request.user.is_superuser or request.user.has_role("Admin")):
+        admin_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Admin"]
+        if not (request.user.is_superuser or any(request.user.has_role(r) for r in admin_roles)):
             return Response({"error": "Admin access required."}, status=status.HTTP_403_FORBIDDEN)
 
         today = timezone.localdate()
@@ -112,19 +113,40 @@ class ManagerDashboardView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if not (request.user.is_superuser or request.user.has_role("Manager") or request.user.has_role("Admin")):
+        user = request.user
+        admin_roles = ["System Admin", "Managing Director", "Operations Manager", "Technical Manager", "Admin"]
+        manager_roles = ["Project Manager", "Section Manager", "Assistant Section Manager", "Manager"]
+
+        if not (user.is_superuser or any(user.has_role(r) for r in manager_roles + admin_roles)):
             return Response({"error": "Manager access required."}, status=status.HTTP_403_FORBIDDEN)
 
         today = timezone.localdate()
         start_of_month = today.replace(day=1)
         
-        # Retrieve projects assigned to current manager
-        manager_assignments = ProjectAssignment.objects.filter(employee=request.user)
-        manager_project_ids = manager_assignments.values_list("project_id", flat=True)
-        
-        # Get team employees: employees assigned to manager's projects
-        team_assignments = ProjectAssignment.objects.filter(project_id__in=manager_project_ids)
-        team_member_ids = list(team_assignments.values_list("employee_id", flat=True).distinct())
+        # Determine manager's project IDs and team member IDs based on roles
+        if user.is_superuser or any(user.has_role(r) for r in admin_roles):
+            # Global management sees all projects and all employees
+            manager_project_ids = list(Project.objects.all().values_list("id", flat=True))
+            team_member_ids = list(User.objects.filter(is_active=True).values_list("id", flat=True))
+            team_assignments = ProjectAssignment.objects.all()
+        elif user.has_role("Section Manager"):
+            # Section Managers see their section's projects and employees
+            if hasattr(user, "employee_profile") and user.employee_profile.section:
+                section_emp_ids = list(Employee.objects.filter(section=user.employee_profile.section).values_list("user_id", flat=True))
+                section_emp_ids.append(user.id)
+                manager_project_ids = list(ProjectAssignment.objects.filter(employee_id__in=section_emp_ids).values_list("project_id", flat=True).distinct())
+                team_member_ids = list(set(section_emp_ids))
+                team_assignments = ProjectAssignment.objects.filter(employee_id__in=team_member_ids)
+            else:
+                manager_project_ids = []
+                team_member_ids = []
+                team_assignments = ProjectAssignment.objects.none()
+        else:
+            # Project Managers / Assistant Section Managers see their assigned projects and members
+            manager_assignments = ProjectAssignment.objects.filter(employee=user)
+            manager_project_ids = list(manager_assignments.values_list("project_id", flat=True))
+            team_assignments = ProjectAssignment.objects.filter(project_id__in=manager_project_ids)
+            team_member_ids = list(team_assignments.values_list("employee_id", flat=True).distinct())
         
         # 1. Team Attendance today
         total_team_members = len(team_member_ids)
@@ -223,8 +245,6 @@ class EmployeeDashboardView(APIView):
         # 5. Recent documents (last 5)
         project_ids = assignments.values_list("project_id", flat=True)
         recent_docs = Document.objects.filter(project_id__in=project_ids).order_by("-upload_date")[:5]
-        if not recent_docs.exists():
-            recent_docs = Document.objects.all().order_by("-upload_date")[:5]
             
         recent_docs_list = [{
             "document_number": doc.document_number,
