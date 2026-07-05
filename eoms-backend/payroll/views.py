@@ -104,6 +104,32 @@ class PayslipViewSet(viewsets.ModelViewSet):
                 }
             )
             generated_payslips.append(payslip)
+            
+            # Trigger notification for the employee
+            try:
+                from notifications.utils import create_notification
+                create_notification(
+                    user=employee.user,
+                    title="💰 Payslip Generated",
+                    message=f"Payslip for {period} is available.",
+                    notification_type="payslip_generated",
+                    module="payroll",
+                    reference_id=str(payslip.id)
+                )
+            except Exception:
+                pass
+
+        # Notify admins that payroll is processed
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="💰 Payroll Processed",
+                message=f"Payroll for {period} has been processed.",
+                notification_type="payroll_processed",
+                module="payroll"
+            )
+        except Exception:
+            pass
 
         serializer = self.get_serializer(generated_payslips, many=True)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

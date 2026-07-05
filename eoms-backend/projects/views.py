@@ -8,6 +8,20 @@ class ProjectViewSet(viewsets.ModelViewSet):
     serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticated]
 
+    def perform_create(self, serializer):
+        project = serializer.save()
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="🏗 New Project Assigned",
+                message=f"New project '{project.name}' ({project.code}) created.",
+                notification_type="project_created",
+                module="projects",
+                reference_id=str(project.id)
+            )
+        except Exception:
+            pass
+
     def get_queryset(self):
         user = self.request.user
         qs = Project.objects.all()
@@ -30,6 +44,21 @@ class ProjectViewSet(viewsets.ModelViewSet):
 class ProjectAssignmentViewSet(viewsets.ModelViewSet):
     serializer_class = ProjectAssignmentSerializer
     permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        assignment = serializer.save()
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=assignment.employee,
+                title="🏗 Project Assigned",
+                message=f"You have been assigned to project '{assignment.project.name}' as {assignment.role}.",
+                notification_type="project_assigned",
+                module="projects",
+                reference_id=str(assignment.project.id)
+            )
+        except Exception:
+            pass
 
     def get_queryset(self):
         user = self.request.user

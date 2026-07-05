@@ -60,6 +60,18 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
                 user=request.user
             )
             
+        # Trigger Notification
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="📅 Attendance Submitted",
+                message=f"Today's attendance has been submitted by {request.user.get_full_name()}.",
+                notification_type="attendance_submitted",
+                module="attendance"
+            )
+        except Exception:
+            pass
+
         return Response({"message": f"Successfully processed {len(saved_records)} records."}, status=status.HTTP_200_OK)
 
 class LeaveRequestViewSet(viewsets.ModelViewSet):
@@ -76,6 +88,19 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             new_value={"leave_type": leave.leave_type, "start_date": str(leave.start_date), "status": leave.status},
             user=self.request.user
         )
+
+        # Trigger Notification
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="📅 Leave Requested",
+                message=f"{self.request.user.get_full_name()} requested {leave.leave_type} leave.",
+                notification_type="leave_requested",
+                module="attendance",
+                reference_id=str(leave.id)
+            )
+        except Exception:
+            pass
 
     def perform_update(self, serializer):
         old_leave = self.get_object()
@@ -119,6 +144,20 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             user=request.user
         )
         
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=leave_request.employee,
+                title="📅 Leave Request Approved",
+                message=f"Your leave request starting {leave_request.start_date} was approved.",
+                notification_type="leave_approved",
+                module="attendance",
+                reference_id=str(leave_request.id)
+            )
+        except Exception:
+            pass
+        
         serializer = self.get_serializer(leave_request)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -140,5 +179,19 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             user=request.user
         )
         
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=leave_request.employee,
+                title="📅 Leave Request Rejected",
+                message=f"Your leave request starting {leave_request.start_date} was rejected. Reason: {rejection_reason}",
+                notification_type="leave_rejected",
+                module="attendance",
+                reference_id=str(leave_request.id)
+            )
+        except Exception:
+            pass
+
         serializer = self.get_serializer(leave_request)
         return Response(serializer.data, status=status.HTTP_200_OK)

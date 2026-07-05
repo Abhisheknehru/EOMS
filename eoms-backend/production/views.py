@@ -57,6 +57,19 @@ class ProductionEntryViewSet(viewsets.ModelViewSet):
             new_value={"quantity": entry.quantity, "tonnage": entry.tonnage, "status": entry.status},
             user=self.request.user
         )
+        
+        # Trigger Notification
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="🏗 Production Submitted",
+                message=f"Production entry of {entry.quantity} sheets ({entry.tonnage} MT) submitted by {self.request.user.get_full_name()}.",
+                notification_type="production_submitted",
+                module="production",
+                reference_id=str(entry.id)
+            )
+        except Exception:
+            pass
 
     def perform_update(self, serializer):
         old_entry = self.get_object()
@@ -99,6 +112,20 @@ class ProductionEntryViewSet(viewsets.ModelViewSet):
             new_value={"status": "Approved"},
             user=request.user
         )
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=entry.employee,
+                title="🏗 Production Approved",
+                message=f"Your production log for {entry.quantity} sheets has been approved.",
+                notification_type="production_approved",
+                module="production",
+                reference_id=str(entry.id)
+            )
+        except Exception:
+            pass
         
         serializer = self.get_serializer(entry)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -126,6 +153,20 @@ class ProductionEntryViewSet(viewsets.ModelViewSet):
             new_value={"status": "Rejected", "reason": rejection_reason},
             user=request.user
         )
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=entry.employee,
+                title="🏗 Production Rejected",
+                message=f"Your production log has been rejected. Reason: {rejection_reason}",
+                notification_type="production_rejected",
+                module="production",
+                reference_id=str(entry.id)
+            )
+        except Exception:
+            pass
         
         serializer = self.get_serializer(entry)
         return Response(serializer.data, status=status.HTTP_200_OK)

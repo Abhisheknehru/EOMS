@@ -116,6 +116,27 @@ class EmployeeListCreateView(APIView):
         if role:
             UserRole.objects.create(user=user, role=role, assigned_by=request.user)
 
+        # Trigger Notifications
+        try:
+            from notifications.utils import create_notification, notify_all_admins
+            notify_all_admins(
+                title="👤 New Employee Added",
+                message=f"{user.get_full_name()} joined the {department.name if department else 'General'} Department.",
+                notification_type="employee_added",
+                module="employees",
+                reference_id=str(user.id)
+            )
+            create_notification(
+                user=user,
+                title="👋 Welcome to EOMS",
+                message=f"Welcome to EOMS, {user.first_name}! Your profile has been set up successfully.",
+                notification_type="welcome",
+                module="employees",
+                reference_id=str(user.id)
+            )
+        except Exception as e:
+            logger.error(f"Failed to create notification on employee create: {e}")
+
         logger.info("Employee created", extra={"employee_code": employee.employee_code, "by": str(request.user.id)})
         employee.refresh_from_db()
         return Response(EmployeeSerializer(employee).data, status=status.HTTP_201_CREATED)
@@ -190,6 +211,20 @@ class EmployeeDetailView(APIView):
                     defaults={"is_active": True, "assigned_by": request.user},
                 )
 
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=user,
+                title="👤 Employee Updated",
+                message="Your employee profile has been updated by administration.",
+                notification_type="employee_updated",
+                module="employees",
+                reference_id=str(user.id)
+            )
+        except Exception as e:
+            logger.error(f"Failed to create notification on employee update: {e}")
+
         employee.refresh_from_db()
         return Response(EmployeeSerializer(employee).data)
 
@@ -208,5 +243,21 @@ class EmployeeToggleStatusView(APIView):
         user = employee.user
         user.is_active = not user.is_active
         user.save(update_fields=["is_active"])
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            status_text = "activated" if user.is_active else "deactivated"
+            create_notification(
+                user=user,
+                title=f"👤 Account {status_text.capitalize()}",
+                message=f"Your user account has been {status_text} by the system administrator.",
+                notification_type="employee_status_toggled",
+                module="employees",
+                reference_id=str(user.id)
+            )
+        except Exception as e:
+            logger.error(f"Failed to create notification on employee toggle: {e}")
+
         logger.info("Employee status toggled", extra={"user_id": str(user.id), "is_active": user.is_active})
         return Response(EmployeeSerializer(employee).data)

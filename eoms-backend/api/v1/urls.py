@@ -25,4 +25,5 @@ urlpatterns = [
     path("audit/", include("audit.urls", namespace="audit")),
     path("dashboard/", include("dashboard.urls", namespace="dashboard")),
     path("reports/", include("reports.urls", namespace="reports")),
+    path("notifications/", include("notifications.urls", namespace="notifications")),
 ]

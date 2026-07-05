@@ -68,6 +68,65 @@ def create_demo_data():
     
     ProjectAssignment.objects.get_or_create(project=p2, employee=sec_mgr, defaults={"role": "Manager", "allocation_percentage": 20})
 
+    # 5. Seed Initial Notifications
+    from notifications.models import Notification
+    
+    # Clean old demo notifications
+    Notification.objects.all().delete()
+    
+    users = User.objects.all()
+    for u in users:
+        # Seed example notifications from the prompt
+        Notification.objects.get_or_create(
+            user=u,
+            title="13 Drawings Approved",
+            message="Approved by Senior Engineer.",
+            type="drawing_approved",
+            module="approvals",
+            priority="HIGH",
+            is_read=False
+        )
+        
+        Notification.objects.get_or_create(
+            user=u,
+            title="Payslip Generated",
+            message="Payslip for June 2026 is available.",
+            type="payslip_generated",
+            module="payroll",
+            priority="MEDIUM",
+            is_read=False
+        )
+
+        Notification.objects.get_or_create(
+            user=u,
+            title="Revision Uploaded",
+            message="Revision R3 uploaded for Drawing D-101.",
+            type="revision_uploaded",
+            module="drawings",
+            priority="LOW",
+            is_read=True
+        )
+
+        Notification.objects.get_or_create(
+            user=u,
+            title="Production Approved",
+            message="Today's production has been approved.",
+            type="production_approved",
+            module="production",
+            priority="HIGH",
+            is_read=False
+        )
+
+        Notification.objects.get_or_create(
+            user=u,
+            title="New Employee Added",
+            message="Ajith Kumar joined the Structural Department.",
+            type="employee_added",
+            module="employees",
+            priority="LOW",
+            is_read=True
+        )
+
     print("Demo Data Seeded Successfully!")
 
 if __name__ == "__main__":

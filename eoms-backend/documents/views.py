@@ -46,6 +46,19 @@ class DocumentViewSet(viewsets.ModelViewSet):
             change_summary="Initial drawing upload",
             is_current=True
         )
+        
+        # Trigger Notification
+        try:
+            from notifications.utils import notify_all_admins
+            notify_all_admins(
+                title="📄 New Drawing Uploaded",
+                message=f"New drawing sheet '{doc.title}' uploaded by {self.request.user.get_full_name()}.",
+                notification_type="drawing_uploaded",
+                module="drawings",
+                reference_id=str(doc.id)
+            )
+        except Exception:
+            pass
 
     @action(detail=True, methods=["post"])
     @transaction.atomic
@@ -104,6 +117,29 @@ class DocumentViewSet(viewsets.ModelViewSet):
             comments=request.data.get("comments", "Approved"),
             reviewed_at=timezone.now()
         )
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification, notify_all_admins
+            title_text = "✅ Drawings Approved"
+            msg_text = f"Drawing sheet '{doc.title}' has been approved by {request.user.get_full_name()}."
+            create_notification(
+                user=doc.uploaded_by,
+                title=title_text,
+                message=msg_text,
+                notification_type="drawing_approved",
+                module="drawings",
+                reference_id=str(doc.id)
+            )
+            notify_all_admins(
+                title=title_text,
+                message=msg_text,
+                notification_type="drawing_approved",
+                module="drawings",
+                reference_id=str(doc.id)
+            )
+        except Exception:
+            pass
         
         serializer = self.get_serializer(doc)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -122,6 +158,20 @@ class DocumentViewSet(viewsets.ModelViewSet):
             comments=request.data.get("comments", "Rejected"),
             reviewed_at=timezone.now()
         )
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=doc.uploaded_by,
+                title="❌ Drawing Rejected",
+                message=f"Drawing sheet '{doc.title}' has been rejected by {request.user.get_full_name()}.",
+                notification_type="drawing_rejected",
+                module="drawings",
+                reference_id=str(doc.id)
+            )
+        except Exception:
+            pass
         
         serializer = self.get_serializer(doc)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -222,6 +272,21 @@ class RevisionViewSet(viewsets.ModelViewSet):
         rev.approved_by = request.user
         rev.effective_date = timezone.now().date()
         rev.save()
+
+        # Trigger Notification
+        try:
+            from notifications.utils import create_notification
+            create_notification(
+                user=rev.requested_by,
+                title="📄 Revision Approved",
+                message=f"Revision request for '{rev.document.title}' has been approved.",
+                notification_type="revision_approved",
+                module="drawings",
+                reference_id=str(rev.id)
+            )
+        except Exception:
+            pass
+
         serializer = self.get_serializer(rev)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
