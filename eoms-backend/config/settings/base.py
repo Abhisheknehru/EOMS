@@ -399,6 +399,12 @@ LOGGING = {
     },
 }
 
+# ── WhatsApp (Meta Cloud API) ────────────────────────────────────────────────
+# Official WhatsApp Business API — no ban risk, 1,000 free conversations/month.
+# Setup: developers.facebook.com → Create App → Business → WhatsApp → Getting Started
+WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+
 # ── Application Metadata ──────────────────────────────────────────────────────
 APP_NAME = "EOMS"
 APP_VERSION = "1.0.0"
